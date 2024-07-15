@@ -4,10 +4,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
-import java.util.Iterator;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
+import java.util.*;
 
 public class JSONSorter {
 
@@ -28,44 +25,27 @@ public class JSONSorter {
     public static JsonNode sortJson(JsonNode jsonNode) {
         if (jsonNode.isObject()) {
             ObjectNode sortedObjectNode = mapper.createObjectNode();
-            jsonNode.fieldNames().forEachRemaining(fieldName -> {
-                JsonNode sortedChildNode = sortJson(jsonNode.get(fieldName));
-                sortedObjectNode.set(fieldName, sortedChildNode);
-            });
+            List<Map.Entry<String, JsonNode>> fields = new ArrayList<>();
+            jsonNode.fields().forEachRemaining(fields::add);
 
-            // Sort fields by key
-            List<String> sortedFieldNames = StreamSupport.stream(
-                    jsonNode.spliterator(), false)
-                    .map(field -> field.getKey())
-                    .sorted()
-                    .collect(Collectors.toList());
-            ObjectNode resultNode = mapper.createObjectNode();
-            for (String fieldName : sortedFieldNames) {
-                resultNode.set(fieldName, sortedObjectNode.get(fieldName));
+            fields.sort(Map.Entry.comparingByKey());
+            for (Map.Entry<String, JsonNode> field : fields) {
+                sortedObjectNode.set(field.getKey(), sortJson(field.getValue()));
             }
-            return resultNode;
+            return sortedObjectNode;
 
         } else if (jsonNode.isArray()) {
-            ArrayNode sortedArrayNode = mapper.createArrayNode();
-            for (JsonNode element : jsonNode) {
-                sortedArrayNode.add(sortJson(element));
-            }
+            List<JsonNode> nodeList = new ArrayList<>();
+            jsonNode.forEach(nodeList::add);
 
-            // Sorting the array elements if they are objects
-            List<JsonNode> sortedList = StreamSupport.stream(
-                    sortedArrayNode.spliterator(), false)
-                    .sorted((a, b) -> {
-                        // Example sorting by a unique field "id"
-                        if (a.isObject() && b.isObject() && a.has("id") && b.has("id")) {
-                            return a.get("id").asText().compareTo(b.get("id").asText());
-                        } else {
-                            return a.toString().compareTo(b.toString());
-                        }
-                    })
-                    .collect(Collectors.toList());
-            ArrayNode resultArray = mapper.createArrayNode();
-            resultArray.addAll(sortedList);
-            return resultArray;
+            nodeList.sort((a, b) -> a.toString().compareTo(b.toString()));
+
+            ArrayNode sortedArrayNode = mapper.createArrayNode();
+            for (JsonNode node : nodeList) {
+                sortedArrayNode.add(sortJson(node));
+            }
+            return sortedArrayNode;
+
         } else {
             return jsonNode;
         }
