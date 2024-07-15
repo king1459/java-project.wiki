@@ -38,7 +38,17 @@ public class JSONSorter {
             List<JsonNode> nodeList = new ArrayList<>();
             jsonNode.forEach(nodeList::add);
 
-            nodeList.sort((a, b) -> a.toString().compareTo(b.toString()));
+            nodeList.sort((a, b) -> {
+                // Example sorting by a unique field "id" if present
+                if (a.isObject() && b.isObject()) {
+                    JsonNode aField = a.get("id");
+                    JsonNode bField = b.get("id");
+                    if (aField != null && bField != null) {
+                        return aField.asText().compareTo(bField.asText());
+                    }
+                }
+                return a.toString().compareTo(b.toString());
+            });
 
             ArrayNode sortedArrayNode = mapper.createArrayNode();
             for (JsonNode node : nodeList) {
